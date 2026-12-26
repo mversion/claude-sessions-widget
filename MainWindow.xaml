@@ -1,0 +1,200 @@
+<Window x:Class="ClaudeSessions.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ClaudeSessions"
+        Title="Claude sessions" Width="352" SizeToContent="Height" MinWidth="260" MinHeight="90"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        FontFamily="{StaticResource UiFont}" PreviewKeyDown="Window_PreviewKeyDown">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="Vis"/>
+    <SolidColorBrush x:Key="FloatingCard" Color="#F0151719"/>
+    <SolidColorBrush x:Key="DockedCard" Color="#151719"/>
+    <DropShadowEffect x:Key="CardShadow" BlurRadius="20" ShadowDepth="3" Opacity="0.5"/>
+
+    <DataTemplate x:Key="SessionTemplate" DataType="{x:Type local:SessionItem}">
+      <Border x:Name="row" Background="Transparent" CornerRadius="8" Padding="8,6,8,7" Cursor="Hand"
+              ToolTip="{Binding Tooltip}" ToolTipService.InitialShowDelay="900"
+              MouseLeftButtonUp="Row_Click" ContextMenuOpening="Row_ContextMenuOpening">
+        <Border.ContextMenu>
+          <ContextMenu/>
+        </Border.ContextMenu>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="20"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Grid Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,0,0" HorizontalAlignment="Left">
+            <Ellipse x:Name="halo" Fill="{Binding Dot}" Opacity="0.22" Visibility="{Binding NeedsYou, Converter={StaticResource Vis}}"/>
+            <Ellipse x:Name="dot" Width="8" Height="8" Fill="{Binding Dot}"/>
+          </Grid>
+          <StackPanel Grid.Column="1">
+            <TextBlock x:Name="title" Text="{Binding Title}" Foreground="{StaticResource Text}" FontSize="12.5"
+                       TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Detail}" Foreground="#FF8F85" FontSize="11" Margin="0,1,0,0"
+                       TextTrimming="CharacterEllipsis" Visibility="{Binding HasDetail, Converter={StaticResource Vis}}"/>
+            <TextBlock x:Name="meta" Text="{Binding Meta}" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,1,0,0"
+                       TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <DataTemplate.Triggers>
+        <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+          <Setter TargetName="row" Property="Background" Value="{StaticResource Hover}"/>
+        </Trigger>
+        <DataTrigger Binding="{Binding IsRecent}" Value="True">
+          <Setter TargetName="title" Property="Foreground" Value="#A3A8B0"/>
+          <Setter TargetName="meta" Property="Foreground" Value="{StaticResource TextFaint}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsWorking}" Value="True">
+          <DataTrigger.EnterActions>
+            <BeginStoryboard>
+              <Storyboard>
+                <DoubleAnimation Storyboard.TargetName="dot" Storyboard.TargetProperty="Opacity"
+                                 From="1" To="0.3" Duration="0:0:0.9" AutoReverse="True" RepeatBehavior="Forever">
+                  <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                  </DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+              </Storyboard>
+            </BeginStoryboard>
+          </DataTrigger.EnterActions>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="SectionTemplate" DataType="{x:Type local:Section}">
+      <StackPanel Margin="0,4,0,2">
+        <Border x:Name="head" Background="Transparent" Padding="8,4,8,3" CornerRadius="6" MouseLeftButtonUp="SectionHeader_Click">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextFaint}" FontSize="10.5" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding Count}" Foreground="{StaticResource TextFaint}" FontSize="10.5" Margin="6,0,0,0"/>
+            <TextBlock Text="{Binding Chevron}" FontFamily="{StaticResource IconFont}" FontSize="8.5"
+                       Foreground="{StaticResource TextFaint}" Margin="6,1,0,0" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <ScrollViewer MaxHeight="{Binding MaxListHeight}" VerticalScrollBarVisibility="Auto" Focusable="False"
+                      PreviewMouseWheel="InnerScroll_PreviewMouseWheel"
+                      Visibility="{Binding Expanded, Converter={StaticResource Vis}}">
+          <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource SessionTemplate}" Focusable="False"/>
+        </ScrollViewer>
+      </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Collapsible}" Value="True">
+          <Setter TargetName="head" Property="Cursor" Value="Hand"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid>
+    <Border x:Name="Card" Margin="12" CornerRadius="12" Background="#F0151719" BorderBrush="#24FFFFFF" BorderThickness="1">
+      <DockPanel>
+        <!-- Header: drag handle, summary, buttons -->
+        <Grid DockPanel.Dock="Top" Background="Transparent" Margin="12,8,6,6" MouseLeftButtonDown="Header_MouseDown">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Grid Width="16" Height="16" VerticalAlignment="Center">
+            <Ellipse x:Name="HeaderHalo" Fill="#D97757" Opacity="0.25"/>
+            <Ellipse x:Name="HeaderDot" Width="8" Height="8" Fill="#D97757"/>
+          </Grid>
+          <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,4,0">
+            <TextBlock Text="Claude" Foreground="{StaticResource Text}" FontSize="13" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Summary" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="8,1,0,0"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <Button x:Name="CollapseButton" Style="{StaticResource IconButton}" Content="&#xE70E;" Click="Collapse_Click"/>
+            <Button x:Name="SearchButton" Style="{StaticResource IconButton}" Content="&#xE721;" Click="SearchButton_Click" ToolTip="Search sessions (Ctrl+F)"/>
+            <Button x:Name="PinButton" Style="{StaticResource IconButton}" Content="&#xE718;" Click="Pin_Click"/>
+            <Button x:Name="HideButton" Style="{StaticResource IconButton}" Content="&#xE738;" Click="MenuHide_Click"
+                    ToolTip="Hide. Click the icon by the clock to bring it back."/>
+            <Button x:Name="MenuButton" Style="{StaticResource IconButton}" Content="&#xE712;" Click="Menu_Click" ToolTip="Options">
+              <Button.ContextMenu>
+                <ContextMenu x:Name="OptionsMenu">
+                  <MenuItem Header="Settings…" Click="MenuSettings_Click"/>
+                  <MenuItem x:Name="MenuTopmost" Header="Always on top" IsCheckable="True" Click="MenuTopmost_Click"/>
+                  <MenuItem x:Name="MenuDock" Header="Dock to the screen edge" IsCheckable="True" Click="MenuDock_Click"/>
+                  <MenuItem x:Name="MenuNextMonitor" Header="Move to next monitor" Click="MenuNextMonitor_Click"/>
+                  <Separator/>
+                  <MenuItem Header="Open Claude" Click="MenuOpenClaude_Click"/>
+                  <MenuItem Header="Hide" Click="MenuHide_Click"/>
+                  <MenuItem Header="Exit" Click="MenuExit_Click"/>
+                </ContextMenu>
+              </Button.ContextMenu>
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <!-- Search -->
+        <Border x:Name="SearchRow" DockPanel.Dock="Top" Margin="10,0,10,4" CornerRadius="7" Background="#12FFFFFF"
+                BorderBrush="#1FFFFFFF" BorderThickness="1" Visibility="Collapsed">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{StaticResource TextFaint}"
+                       VerticalAlignment="Center" Margin="9,0,0,0"/>
+            <Grid Grid.Column="1">
+              <TextBox x:Name="SearchBox" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text}"
+                       CaretBrush="{StaticResource Text}" SelectionBrush="#F2B33D" FontSize="12.5" Padding="6,5,4,5"
+                       VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged"/>
+              <TextBlock x:Name="SearchHint" Text="Search all sessions" Foreground="{StaticResource TextFaint}" FontSize="12.5"
+                         Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            </Grid>
+            <Button Grid.Column="2" x:Name="SearchClear" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="9"
+                    Content="&#xE711;" Click="SearchClear_Click" ToolTip="Clear (Esc)" Visibility="Collapsed"/>
+          </Grid>
+        </Border>
+
+        <Grid x:Name="Body" Margin="4,0,4,8">
+          <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl x:Name="SectionList" ItemTemplate="{StaticResource SectionTemplate}" Focusable="False"/>
+          </ScrollViewer>
+          <TextBlock x:Name="EmptyText" Foreground="{StaticResource TextFaint}" TextWrapping="Wrap"
+                     FontSize="12" Margin="12,6,12,8" Visibility="Collapsed" VerticalAlignment="Top"/>
+        </Grid>
+      </DockPanel>
+    </Border>
+
+    <!-- Docked and collapsed: a thin strip with the dot and the counts. -->
+    <Border x:Name="Strip" Background="{StaticResource DockedCard}" BorderBrush="#24FFFFFF" BorderThickness="0,0,1,0" Cursor="Hand"
+            MouseLeftButtonUp="Strip_Click" Visibility="Collapsed">
+      <StackPanel Margin="0,8,0,0">
+        <Button x:Name="ExpandButton" Style="{StaticResource IconButton}" Content="&#xE76C;" Click="Collapse_Click" ToolTip="Keep open"/>
+        <Grid Height="18" Margin="0,10,0,8">
+          <Ellipse x:Name="StripHalo" Fill="#D97757" Opacity="0.25"/>
+          <Ellipse x:Name="StripDot" Width="9" Height="9" Fill="#D97757"/>
+        </Grid>
+        <StackPanel x:Name="StripCounts">
+        <TextBlock x:Name="StripNeeds" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,2" Visibility="Collapsed"/>
+        <TextBlock x:Name="StripWorking" FontSize="14" FontWeight="SemiBold" Foreground="#5AA9FF" HorizontalAlignment="Center" Margin="0,2" Visibility="Collapsed"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Docked: only the right edge resizes. -->
+    <Thumb x:Name="DockEdge" Style="{StaticResource EdgeThumb}" Width="6" HorizontalAlignment="Right" Cursor="SizeWE"
+           DragDelta="ResizeDock" DragCompleted="ResizeDockDone" Visibility="Collapsed"/>
+
+    <!-- Resize handles on the card's edges (the margin around it is the shadow, which is click-through). -->
+    <Grid x:Name="FloatEdges">
+    <Thumb Style="{StaticResource EdgeThumb}" Width="8" Margin="8,40,0,20" HorizontalAlignment="Left" Cursor="SizeWE"
+           DragDelta="ResizeLeft" DragCompleted="ResizeDone"/>
+    <Thumb Style="{StaticResource EdgeThumb}" Width="8" Margin="0,40,8,20" HorizontalAlignment="Right" Cursor="SizeWE"
+           DragDelta="ResizeRight" DragCompleted="ResizeDone"/>
+    <Thumb Style="{StaticResource EdgeThumb}" Height="8" Margin="20,0,20,8" VerticalAlignment="Bottom" Cursor="SizeNS"
+           DragDelta="ResizeBottom" DragCompleted="ResizeDone"/>
+    <Thumb Style="{StaticResource EdgeThumb}" Width="16" Height="16" Margin="0,0,8,8" HorizontalAlignment="Right"
+           VerticalAlignment="Bottom" Cursor="SizeNWSE" DragDelta="ResizeBottomRight" DragCompleted="ResizeDone"/>
+    <Thumb Style="{StaticResource EdgeThumb}" Width="16" Height="16" Margin="8,0,0,8" HorizontalAlignment="Left"
+           VerticalAlignment="Bottom" Cursor="SizeNESW" DragDelta="ResizeBottomLeft" DragCompleted="ResizeDone"/>
+    </Grid>
+  </Grid>
+</Window>
